@@ -1,7 +1,7 @@
 /* (c) Magnus Auvinen. See licence.txt in the root of the distribution for more information. */
 /* If you are missing that file, acquire a complete release at teeworlds.com.                */
 #include "menus_start.h"
-
+#include <algorithm>
 #include <engine/client/updater.h>
 #include <engine/font_icons.h>
 #include <engine/graphics.h>
@@ -45,6 +45,28 @@ static bool DoBrokenButton(CButtonContainer *pButtonContainer, const char *pText
 	return pUi->DoButtonLogic(pButtonContainer, false, pRect);
 }
 
+static bool DoBrokenButton(CButtonContainer *pButtonContainer, float &HoverAnim, const char *pText, const CUIRect *pRect, CUi *pUi, float FontSize = 22.0f, ETextAlign Align = TEXTALIGN_MC)
+{
+	const bool Hovered = pUi->MouseHovered(pRect);
+	const float Dt = pUi->Client()->RenderFrameTime();
+	const float Step = Dt * 8.0f;
+	if(Hovered)
+		HoverAnim = std::min(1.0f, HoverAnim + Step);
+	else
+		HoverAnim = std::max(0.0f, HoverAnim - Step);
+
+	const float SmoothAnim = 1.0f - (1.0f - HoverAnim) * (1.0f - HoverAnim);
+
+	CUIRect TextRect = *pRect;
+	TextRect.x += SmoothAnim * 10.0f;
+
+	SLabelProperties Props;
+	Props.SetColor(ColorRGBA(1.0f, 1.0f, 1.0f, 0.45f + 0.55f * SmoothAnim));
+	pUi->DoLabel(&TextRect, pText, FontSize, Align, Props);
+
+	return pUi->DoButtonLogic(pButtonContainer, false, pRect);
+}
+
 void CMenusStart::RenderStartMenu(CUIRect MainView)
 {
 	// Полностью чёрный фон
@@ -77,23 +99,26 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 
 	ExtMenu.HSplitBottom(22.0f, &ExtMenu, &Button);
 	static CButtonContainer s_DiscordButton;
-	if(DoBrokenButton(&s_DiscordButton, Localize("Discord"), &Button, Ui(), 14.0f, TEXTALIGN_ML))
+	static float s_DiscordAnim = 0.0f;
+	if(DoBrokenButton(&s_DiscordButton, s_DiscordAnim, Localize("Discord"), &Button, Ui(), 14.0f, TEXTALIGN_ML))
 	{
-		Client()->ViewLink(Localize("https://ddnet.org/discord"));
+		Client()->ViewLink(Localize("https://ddnet.org"));
 	}
 
 	ExtMenu.HSplitBottom(4.0f, &ExtMenu, nullptr);
 	ExtMenu.HSplitBottom(22.0f, &ExtMenu, &Button);
 	static CButtonContainer s_LearnButton;
-	if(DoBrokenButton(&s_LearnButton, Localize("Learn"), &Button, Ui(), 14.0f, TEXTALIGN_ML))
+	static float s_LearnAnim = 0.0f;
+	if(DoBrokenButton(&s_LearnButton, s_LearnAnim, Localize("Learn"), &Button, Ui(), 14.0f, TEXTALIGN_ML))
 	{
-		Client()->ViewLink(Localize("https://wiki.ddnet.org/"));
+		Client()->ViewLink(Localize("https://ddnet.org"));
 	}
 
 	ExtMenu.HSplitBottom(4.0f, &ExtMenu, nullptr);
 	ExtMenu.HSplitBottom(22.0f, &ExtMenu, &Button);
 	static CButtonContainer s_TutorialButton;
-	if(DoBrokenButton(&s_TutorialButton, Localize("Tutorial"), &Button, Ui(), 14.0f, TEXTALIGN_ML))
+	static float s_TutorialAnim = 0.0f;
+	if(DoBrokenButton(&s_TutorialButton, s_TutorialAnim, Localize("Tutorial"), &Button, Ui(), 14.0f, TEXTALIGN_ML))
 	{
 		GameClient()->m_Menus.JoinTutorial();
 	}
@@ -101,15 +126,17 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 	ExtMenu.HSplitBottom(4.0f, &ExtMenu, nullptr);
 	ExtMenu.HSplitBottom(22.0f, &ExtMenu, &Button);
 	static CButtonContainer s_WebsiteButton;
-	if(DoBrokenButton(&s_WebsiteButton, Localize("Website"), &Button, Ui(), 14.0f, TEXTALIGN_ML))
+	static float s_WebsiteAnim = 0.0f;
+	if(DoBrokenButton(&s_WebsiteButton, s_WebsiteAnim, Localize("Website"), &Button, Ui(), 14.0f, TEXTALIGN_ML))
 	{
-		Client()->ViewLink("https://ddnet.org/");
+		Client()->ViewLink("https://ddnet.org");
 	}
 
 	ExtMenu.HSplitBottom(4.0f, &ExtMenu, nullptr);
 	ExtMenu.HSplitBottom(22.0f, &ExtMenu, &Button);
 	static CButtonContainer s_NewsButton;
-	if(DoBrokenButton(&s_NewsButton, Localize("News"), &Button, Ui(), 14.0f, TEXTALIGN_ML) || CheckHotKey(KEY_N))
+	static float s_NewsAnim = 0.0f;
+	if(DoBrokenButton(&s_NewsButton, s_NewsAnim, Localize("News"), &Button, Ui(), 14.0f, TEXTALIGN_ML) || CheckHotKey(KEY_N))
 		NewPage = CMenus::PAGE_NEWS;
 
 	// Центральные кнопки меню без рамок
@@ -119,8 +146,9 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 
 	Menu.HSplitBottom(40.0f, &Menu, &Button);
 	static CButtonContainer s_QuitButton;
+	static float s_QuitAnim = 0.0f;
 	bool UsedEscape = false;
-	if(DoBrokenButton(&s_QuitButton, Localize("Quit"), &Button, Ui(), 22.0f) || (UsedEscape = Ui()->ConsumeHotkey(CUi::HOTKEY_ESCAPE)) || CheckHotKey(KEY_Q))
+	if(DoBrokenButton(&s_QuitButton, s_QuitAnim, Localize("Quit"), &Button, Ui(), 22.0f) || (UsedEscape = Ui()->ConsumeHotkey(CUi::HOTKEY_ESCAPE)) || CheckHotKey(KEY_Q))
 	{
 		if(UsedEscape || GameClient()->Editor()->HasUnsavedData() || (GameClient()->CurrentRaceTime() / 60 >= g_Config.m_ClConfirmQuitTime && g_Config.m_ClConfirmQuitTime >= 0))
 		{
@@ -135,28 +163,31 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 	Menu.HSplitBottom(35.0f, &Menu, nullptr);
 	Menu.HSplitBottom(40.0f, &Menu, &Button);
 	static CButtonContainer s_SettingsButton;
-	if(DoBrokenButton(&s_SettingsButton, Localize("Settings"), &Button, Ui(), 22.0f) || CheckHotKey(KEY_S))
+	static float s_SettingsAnim = 0.0f;
+	if(DoBrokenButton(&s_SettingsButton, s_SettingsAnim, Localize("Settings"), &Button, Ui(), 22.0f) || CheckHotKey(KEY_S))
 		NewPage = CMenus::PAGE_SETTINGS;
 
 	Menu.HSplitBottom(8.0f, &Menu, nullptr);
 	Menu.HSplitBottom(40.0f, &Menu, &Button);
 	static CButtonContainer s_LocalServerButton;
+	static float s_LocalServerAnim = 0.0f;
 	const bool LocalServerRunning = GameClient()->m_LocalServer.IsServerRunning();
 	if(LocalServerRunning)
 	{
 		CUIRect JoinButton, StopButton;
 		Button.VSplitLeft(Button.w / 2.0f, &JoinButton, &StopButton);
-		if(DoBrokenButton(&s_LocalServerButton, Localize("Join"), &JoinButton, Ui(), 20.0f) || CheckHotKey(KEY_J))
+		if(DoBrokenButton(&s_LocalServerButton, s_LocalServerAnim, Localize("Join"), &JoinButton, Ui(), 20.0f) || CheckHotKey(KEY_J))
 		{
 			GameClient()->m_LocalServer.Connect();
 		}
 		static CButtonContainer s_StopServerButton;
-		if(DoBrokenButton(&s_StopServerButton, Localize("Stop server"), &StopButton, Ui(), 20.0f) || CheckHotKey(KEY_R))
+		static float s_StopServerAnim = 0.0f;
+		if(DoBrokenButton(&s_StopServerButton, s_StopServerAnim, Localize("Stop server"), &StopButton, Ui(), 20.0f) || CheckHotKey(KEY_R))
 		{
 			GameClient()->m_LocalServer.KillServer();
 		}
 	}
-	else if(DoBrokenButton(&s_LocalServerButton, Localize("Run server"), &Button, Ui(), 22.0f) || CheckHotKey(KEY_R))
+	else if(DoBrokenButton(&s_LocalServerButton, s_LocalServerAnim, Localize("Run server"), &Button, Ui(), 22.0f) || CheckHotKey(KEY_R))
 	{
 		GameClient()->m_LocalServer.RunServer({});
 	}
@@ -164,7 +195,8 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 	Menu.HSplitBottom(8.0f, &Menu, nullptr);
 	Menu.HSplitBottom(40.0f, &Menu, &Button);
 	static CButtonContainer s_MapEditorButton;
-	if(DoBrokenButton(&s_MapEditorButton, Localize("Editor"), &Button, Ui(), 22.0f) || CheckHotKey(KEY_E))
+	static float s_MapEditorAnim = 0.0f;
+	if(DoBrokenButton(&s_MapEditorButton, s_MapEditorAnim, Localize("Editor"), &Button, Ui(), 22.0f) || CheckHotKey(KEY_E))
 	{
 		g_Config.m_ClEditor = 1;
 		Input()->MouseModeRelative();
@@ -173,7 +205,8 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 	Menu.HSplitBottom(8.0f, &Menu, nullptr);
 	Menu.HSplitBottom(40.0f, &Menu, &Button);
 	static CButtonContainer s_DemoButton;
-	if(DoBrokenButton(&s_DemoButton, Localize("Demos"), &Button, Ui(), 22.0f) || CheckHotKey(KEY_D))
+	static float s_DemoAnim = 0.0f;
+	if(DoBrokenButton(&s_DemoButton, s_DemoAnim, Localize("Demos"), &Button, Ui(), 22.0f) || CheckHotKey(KEY_D))
 	{
 		NewPage = CMenus::PAGE_DEMOS;
 	}
@@ -181,7 +214,8 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 	Menu.HSplitBottom(8.0f, &Menu, nullptr);
 	Menu.HSplitBottom(44.0f, &Menu, &Button);
 	static CButtonContainer s_PlayButton;
-	if(DoBrokenButton(&s_PlayButton, Localize("Play", "Start menu"), &Button, Ui(), 26.0f) || Ui()->ConsumeHotkey(CUi::HOTKEY_ENTER) || CheckHotKey(KEY_P))
+	static float s_PlayAnim = 0.0f;
+	if(DoBrokenButton(&s_PlayButton, s_PlayAnim, Localize("Play", "Start menu"), &Button, Ui(), 26.0f) || Ui()->ConsumeHotkey(CUi::HOTKEY_ENTER) || CheckHotKey(KEY_P))
 	{
 		NewPage = g_Config.m_UiPage >= CMenus::PAGE_INTERNET && g_Config.m_UiPage <= CMenus::PAGE_FAVORITE_COMMUNITY_5 ? g_Config.m_UiPage : CMenus::PAGE_INTERNET;
 	}
