@@ -20,6 +20,26 @@
 #if defined(CONF_PLATFORM_ANDROID)
 #include <android/android_main.h>
 #endif
+static bool DoBrokenMenuButton(CButtonContainer *pButtonContainer, const char *pText, const CUIRect *pRect, CUI *pUi, float FontSize = 24.0f)
+{
+	const float FadeSpeed = 8.0f;
+	const bool Hovered = pUi->MouseHovered(pRect);
+	float &HoverAnim = pButtonContainer->m_FadeAmount; // плавный прогресс от 0.0 до 1.0
+	const float Dt = pUi->Client()->RenderFrameTime();
+	HoverAnim = std::clamp(HoverAnim + (Hovered ? Dt : -Dt) * FadeSpeed, 0.0f, 1.0f);
+
+	CUIRect TextRect = *pRect;
+	// Плавный сдвиг текста вправо на 8 пикселей при наведении
+	TextRect.x += HoverAnim * 8.0f;
+
+	// Текст плавно становится ярче и полностью белым при наведении
+	const float Alpha = 0.55f + 0.45f * HoverAnim;
+	pUi->TextRender()->TextColor(1.0f, 1.0f, 1.0f, Alpha);
+	pUi->DoLabel(&TextRect, pText, FontSize, TEXTALIGN_MC);
+	pUi->TextRender()->TextColor(TextRender()->DefaultTextColor());
+
+	return pUi->DoButtonLogic(pButtonContainer, false, pRect);
+}
 
 void CMenusStart::RenderStartMenu(CUIRect MainView)
 {
